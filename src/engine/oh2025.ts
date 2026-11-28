@@ -11,6 +11,7 @@
 import type { Owner, TaxReturnInput } from './model.ts'
 import type { TaxReturnResult } from './compute.ts'
 import { k1Activity } from './k1.ts'
+import { currentTaxYear } from './rules.ts'
 
 /** Schedule of Adjustments deduction lines an "other deduction" item can go on (label → line). The last, line 31, is the catch-all. */
 export const OH_DEDUCTION_LINES: [label: string, line: string][] = [
@@ -43,6 +44,15 @@ export const OH_DEDUCTION_LINES: [label: string, line: string][] = [
 ]
 
 export const OH_BRACKETS = { zeroTo: 26050, middleTo: 100000, middleBase: 342, middleRate: 0.0275, topBase: 2394.32, topRate: 0.03125 }
+/**
+ * 2026 (draft IT 1040 / SD 100 instructions, accurate as of November 10, 2026): one rate, $332 plus 2.75% of income
+ * over $26,050 (page 22); no exemption at MAGI of $500,000 or more (was $750,000); the joint filing credit needs MAGI
+ * under $500,000; the campaign contribution credit is repealed (it was never computed here). The Schedule of
+ * Adjustments and Schedule of Credits are renumbered in 2026; the keys here stay the 2025 line numbers.
+ */
+export const OH_BRACKETS_2026 = { zeroTo: 26050, base: 332, rate: 0.0275 }
+/** MAGI at or above which there is no exemption and no joint filing credit: $750,000 for 2025, $500,000 from 2026. */
+export const ohMagiCap = (year: number = currentTaxYear()): number => (year >= 2026 ? 500000 : 750000)
 export const OH_BUSINESS = { deduction: 250000, deductionMfs: 125000, rate: 0.03 }
 export const OH_DONATION_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f'] as const
 
@@ -50,7 +60,11 @@ const r = (n: number): number => Math.round(n)
 const pos = (n: number): number => Math.max(0, n)
 
 /** Nonbusiness income tax on IT 1040 line 7. */
-export function ohTax(x: number): number {
+export function ohTax(x: number, year: number = currentTaxYear()): number {
+  if (year >= 2026) {
+    const t = OH_BRACKETS_2026
+    return x <= t.zeroTo ? 0 : r(t.base + (x - t.zeroTo) * t.rate)
+  }
   const b = OH_BRACKETS
   if (x <= b.zeroTo) return 0
   if (x <= b.middleTo) return r(b.middleBase + (x - b.zeroTo) * b.middleRate)
@@ -58,10 +72,10 @@ export function ohTax(x: number): number {
 }
 
 /** Exemption amount per exemption by modified adjusted gross income. */
-export function ohExemption(magi: number): number {
+export function ohExemption(magi: number, year: number = currentTaxYear()): number {
   if (magi <= 40000) return 2400
   if (magi <= 80000) return 2150
-  if (magi < 750000) return 1900
+  if (magi < ohMagiCap(year)) return 1900
   return 0
 }
 
@@ -193,7 +207,7 @@ export function computeOhio(ret: TaxReturnInput, res: TaxReturnResult): OhResult
   C['11'] = pos(C['1'] - C['10'])
   const qualifying = (o: Owner): number => ret.w2s.filter((w) => w.owner === o).reduce((s, w) => s + w.wages, 0)
     + ret.retirement.filter((x) => x.owner === o).reduce((s, x) => s + pos(x.taxableAmount), 0)
-  const jointOk = joint && magi < 750000 && qualifying('taxpayer') >= 500 && qualifying('spouse') >= 500
+  const jointOk = joint && magi < ohMagiCap() && qualifying('taxpayer') >= 500 && qualifying('spouse') >= 500
   const jointPercent = jointOk ? ohJointPercent(mle) : 0
   C['12'] = jointOk ? Math.min(650, r(C['11'] * jointPercent)) : 0
   C['13'] = r(pos(res.eic.credit) * 0.3)

@@ -1,6 +1,10 @@
 /**
  * Maps a computed Wisconsin return onto the Wisconsin Department of Revenue fillable Form 1 (2025):
  * public/forms/2025/wi1.pdf, pages 1–5 (Schedules 1, 2 and 3 are on pages 4 and 5). Whole dollars, no commas.
+ *
+ * 2026: public/forms/2026 holds the 2026 Form 1 and Schedules SB, AD, CR, OS and WD (flat) carrying the 2025 fields;
+ * on Form 1 page 2 the fields from line 15 on were moved down one line for the new stillborn child credit (line 15), so
+ * each field keeps its 2025 name and meaning, and page 4 (Schedules 1 and 2) follows the redrawn rows.
  */
 import type { TaxReturnInput } from '../engine/model.ts'
 import type { TaxReturnResult } from '../engine/compute.ts'
