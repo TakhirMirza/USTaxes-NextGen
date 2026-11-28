@@ -51,7 +51,7 @@ import { VermontStep } from './vermont'
 import { NorthDakotaStep } from './northdakota'
 import { MissouriStep } from './missouri'
 import { StateEstimateView } from './stateEstimate'
-import { stateDraft, stateReady, TAX_YEAR } from '../engine/rules.ts'
+import { stateCalculationOnly, stateDraft, stateReady, TAX_YEAR } from '../engine/rules.ts'
 
 const GROUPS: { label: string; support: StateInfo['support'] }[] = [
   { label: 'Prepared by this app', support: 'supported' },
@@ -112,7 +112,11 @@ export function StateStep(props: StepProps & { preparer: PreparerInfo | null }):
         </Section>
       )}
 
-      {info && ready && stateDraft(info.code) && (
+      {info && ready && stateCalculationOnly(info.code) && (
+        <p className="note is-warn">{info.name}: calculation only for {TAX_YEAR}. Its {TAX_YEAR} rules are in, but its {TAX_YEAR} forms are not published yet, so the figures below are an estimate and no {info.name} return is printed.</p>
+      )}
+
+      {info && ready && stateDraft(info.code) && !stateCalculationOnly(info.code) && (
         <p className="note is-warn">{info.name}’s {TAX_YEAR} forms here are its early-release drafts. They can change before the state’s final release; check the final forms before you file.</p>
       )}
 

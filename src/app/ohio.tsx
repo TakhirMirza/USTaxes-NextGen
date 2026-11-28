@@ -9,6 +9,7 @@ import type { PreparerInfo } from '../pdf/irs2025.ts'
 import { MoneyField, Section, TextField, usd } from './fields'
 import { ExplainItems, WithholdingItems } from './creditrows'
 import { StatementRows } from './statements'
+import { currentTaxYear, stateCalculationOnly } from '../engine/rules.ts'
 import type { StepProps } from './steps'
 
 const LINES: [line: string, label: string][] = [
@@ -16,7 +17,7 @@ const LINES: [line: string, label: string][] = [
   ['4', 'Exemptions'], ['5', 'Ohio income tax base'], ['6', 'Taxable business income'], ['7', 'Taxable nonbusiness income'],
   ['8a', 'Nonbusiness income tax'], ['8b', 'Business income tax (3%)'], ['9', 'Nonrefundable credits'], ['10', 'Tax after credits'],
   ['12', 'Use tax'], ['13', 'Total Ohio tax'], ['14', 'Ohio tax withheld'], ['15', 'Estimated payments and carryforward'],
-  ['17', 'Total payments'], ['24', 'Carried forward to 2026'], ['25g', 'Donations'], ['22', 'Amount due'], ['26', 'Refund']
+  ['17', 'Total payments'], ['24', 'Carried forward to next year'], ['25g', 'Donations'], ['22', 'Amount due'], ['26', 'Refund']
 ]
 const ALWAYS = new Set(['1', '3', '4', '5', '8a', '10', '13', '17'])
 const KEY = new Set(['5', '13', '22', '26'])
@@ -60,11 +61,11 @@ export function OhioStep({ ret, set, result, preparer }: StepProps & { preparer:
         </dl>
       </div>
 
-      <Section title="Ohio return" intro={`Ohio taxes nothing on the first $26,050 of nonbusiness income, then 2.75% up to $100,000 and 3.125% above. Your ${oh.exemptionCount} exemption${oh.exemptionCount === 1 ? '' : 's'} total ${usd(L['4'])}.`}>
+      <Section title="Ohio return" intro={`Ohio taxes nothing on the first $26,050 of nonbusiness income, then ${currentTaxYear() >= 2026 ? '2.75% on the rest' : '2.75% up to $100,000 and 3.125% above'}. Your ${oh.exemptionCount} exemption${oh.exemptionCount === 1 ? '' : 's'} total ${usd(L['4'])}.`}>
         <div className="grid">
           <TextField label="School district number" placeholder="4 digits" hint="From the list in the instructions or tax.ohio.gov/sdlookup" autoComplete="off" value={d.schoolDistrict} onChange={(s) => put({ schoolDistrict: s.replace(/\D/g, '').slice(0, 4) })} />
           <TextField label="Ohio county" autoComplete="off" value={d.county} onChange={(s) => put({ county: s })} />
-          <MoneyField label="Estimated and extension payments, 2024 carryforward" value={d.estimatedPayments} onChange={(n) => put({ estimatedPayments: n })} />
+          <MoneyField label={`Estimated and extension payments, ${currentTaxYear() - 1} carryforward`} value={d.estimatedPayments} onChange={(n) => put({ estimatedPayments: n })} />
           {ret.dependents.map((dep, i) => (
             <TextField key={dep.id} label={`${dep.name.trim() || `Dependent ${i + 1}`}’s date of birth`} placeholder="MM/DD/YYYY" hint="Schedule of Dependents" autoComplete="off"
               value={d.dependentBirthDates[dep.id] ?? ''} onChange={(s) => put({ dependentBirthDates: { ...d.dependentBirthDates, [dep.id]: date(s) } })} />
@@ -104,7 +105,7 @@ export function OhioStep({ ret, set, result, preparer }: StepProps & { preparer:
           <MoneyField label="Resident credit for tax paid to other states" hint="From Ohio IT RC" value={d.residentCredit} onChange={(n) => put({ residentCredit: n })} />
           <MoneyField label="Other nonrefundable credits" hint="Schedule of Credits lines 14–35" value={d.otherCredits} onChange={(n) => put({ otherCredits: n })} />
           <MoneyField label="Unpaid use tax" hint="On untaxed out-of-state purchases" value={d.useTax} onChange={(n) => put({ useTax: n })} />
-          {L['23'] > 0 && <MoneyField label="Carry forward to 2026" value={d.creditForward} onChange={(n) => put({ creditForward: n })} />}
+          {L['23'] > 0 && <MoneyField label={`Carry forward to ${currentTaxYear() + 1}`} value={d.creditForward} onChange={(n) => put({ creditForward: n })} />}
         </div>
         {L['23'] > 0 && (
           <details className="more">
@@ -132,6 +133,11 @@ export function OhioStep({ ret, set, result, preparer }: StepProps & { preparer:
         </tbody></table>
       </Section>
 
+      {stateCalculationOnly('OH') ? (
+      <Section title={`Ohio ${currentTaxYear()}: calculation only`}>
+        <p className="note is-warn">Ohio has published its draft {currentTaxYear()} instructions but not the {currentTaxYear()} IT 1040 and its schedules yet. The figures above follow the {currentTaxYear()} rules (one 2.75% rate over $26,050; no exemption and no joint filing credit at $500,000 or more), but no Ohio return can be printed until the forms are out. The new capital gains deductions on the Schedule of Adjustments are not figured.</p>
+      </Section>
+      ) : (
       <Section title="Ohio forms" intro="Filled in on this device from the official Ohio Department of Taxation PDF.">
         <ul className="form-list">{packet.forms.map((f) => <li key={f.id}>{f.title}</li>)}</ul>
         {packet.notIncluded.length > 0 && (
@@ -139,8 +145,9 @@ export function OhioStep({ ret, set, result, preparer }: StepProps & { preparer:
         )}
         <div className="actions"><button type="button" className="button" onClick={makePdf} disabled={pdf.busy}>{pdf.busy ? 'Preparing PDF…' : 'Download Ohio forms (PDF)'}</button></div>
         {pdf.note && <p className="note" role="status">{pdf.note}</p>}
-        <p className="why">Sign page 2. Do not staple. Returns are due April 15, 2026. Ohio offers free filing through OH|TAX eServices at tax.ohio.gov.</p>
+        <p className="why">Sign page 2. Do not staple. Returns are due April 15, {currentTaxYear() + 1}. Ohio offers free filing through OH|TAX eServices at tax.ohio.gov.</p>
       </Section>
+      )}
     </div>
   )
 }

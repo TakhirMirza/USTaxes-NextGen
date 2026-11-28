@@ -33,9 +33,19 @@ export const STATE_RETURNS_READY: Record<TaxYear, boolean> = { 2026: false, 2025
  * States whose return is ready for a year beyond those in STATE_RETURNS_READY: each state is switched on here once its
  * official forms (or early-release drafts) and that year's rates are in. The value says whether its forms are drafts.
  */
-export const STATE_READY_BY_YEAR: Record<TaxYear, Record<string, { draft: boolean }>> = { 2025: {}, 2026: { VA: { draft: true }, MN: { draft: true }, MA: { draft: true }, NE: { draft: true }, IL: { draft: true }, WI: { draft: true } } }
+export const STATE_READY_BY_YEAR: Record<TaxYear, Record<string, { draft: boolean; calculationOnly?: boolean }>> = {
+  2025: {},
+  2026: {
+    VA: { draft: true }, MN: { draft: true }, MA: { draft: true }, NE: { draft: true }, IL: { draft: true }, WI: { draft: true },
+    // Ohio: the 2026 instructions (draft) are out, the 2026 IT 1040 and schedules are not. The figures are shown;
+    // no return is prepared until the forms are added (then drop calculationOnly).
+    OH: { draft: true, calculationOnly: true }
+  }
+}
 /** Whether a state's return is prepared for a year (every state with income tax for 2025; one by one for 2026). */
 export const stateReady = (code: string, year: TaxYear = TAX_YEAR): boolean => STATE_RETURNS_READY[year] || !!STATE_READY_BY_YEAR[year][code]
+/** Whether only the state's figures are available for the year (its rules are in, its forms are not): no PDF return. */
+export const stateCalculationOnly = (code: string, year: TaxYear = TAX_YEAR): boolean => !!STATE_READY_BY_YEAR[year][code]?.calculationOnly
 /** Whether that state's forms for the year are drafts (early releases), not the final forms. */
 export const stateDraft = (code: string, year: TaxYear = TAX_YEAR): boolean => !!STATE_READY_BY_YEAR[year][code]?.draft
 export const isTaxYear = (y: unknown): y is TaxYear => typeof y === 'number' && y in BY_YEAR

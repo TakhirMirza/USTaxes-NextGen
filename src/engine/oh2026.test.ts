@@ -1,7 +1,7 @@
 /**
  * Ohio 2026 (draft IT 1040 / SD 100 instructions, accurate as of November 10, 2026): one 2.75% rate over $26,050,
  * and the $500,000 MAGI limit for the exemption and the joint filing credit. The 2026 forms are not out yet, so Ohio
- * stays off for 2026 in the app.
+ * is calculation only for 2026: the figures are shown and no return is printed.
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,7 +9,7 @@ import { computeReturn } from './compute.ts'
 import { emptyReturn, emptyW2 } from './model.ts'
 import type { TaxReturnInput } from './model.ts'
 import { computeOhio, ohExemption, ohTax } from './oh2025.ts'
-import { stateReady } from './rules.ts'
+import { stateCalculationOnly, stateReady } from './rules.ts'
 
 const person = { ...emptyReturn().taxpayer, firstName: 'Test', lastName: 'Payer', age: 35 }
 const w2 = (wages: number, owner: 'taxpayer' | 'spouse' = 'taxpayer') =>
@@ -40,7 +40,10 @@ test('2026 return: tax on line 7 and the joint filing credit limit', () => {
   assert.ok(rich(2025).credits['12'] > 0)
 })
 
-test('Ohio stays off for 2026 until its forms are published', () => {
-  assert.equal(stateReady('OH', 2026), false)
+test('Ohio 2026 is calculation only: figures shown, no return printed', async () => {
+  assert.equal(stateReady('OH', 2026), true)
+  assert.equal(stateCalculationOnly('OH', 2026), true)
+  assert.equal(stateCalculationOnly('OH', 2025), false)
+  assert.equal(stateCalculationOnly('WI', 2026), false)
   assert.equal(stateReady('OH', 2025), true)
 })

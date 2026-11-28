@@ -88,7 +88,7 @@ import { buildPacket2026 } from './irs2026.ts'
 import type { FormFill, PreparerInfo } from './irs2025.ts'
 import { buildVirginiaPacket } from './va2025.ts'
 import { buildPdf } from './fill.ts'
-import { TAX_YEAR, stateDraft } from '../engine/rules.ts'
+import { TAX_YEAR, stateCalculationOnly, stateDraft } from '../engine/rules.ts'
 
 /** Fills the forms and saves the PDF. Nothing leaves the device: the blank forms are static files of this site. */
 async function save(forms: FormFill[], title: string, fileName: string): Promise<{ pages: number; problems: number }> {
@@ -162,6 +162,7 @@ export function downloadGeorgiaForms(ret: TaxReturnInput, res: TaxReturnResult, 
 }
 
 export function downloadOhioForms(ret: TaxReturnInput, res: TaxReturnResult, oh: OhResult, preparer?: PreparerInfo | null): Promise<{ pages: number; problems: number }> {
+  if (stateCalculationOnly('OH')) return Promise.reject(new Error(`Ohio ${TAX_YEAR}: calculation only — the ${TAX_YEAR} forms are not published yet.`))
   return save(buildOhPacket(ret, res, oh, preparer).forms, '2025 Ohio IT 1040 — USTaxes NextGen', `2025-Ohio-IT-1040-${slug(ret)}.pdf`)
 }
 
