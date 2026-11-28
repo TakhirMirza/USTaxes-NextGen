@@ -1,5 +1,6 @@
 /**
- * Illinois Form IL-1040, full-year resident income tax return, tax year 2025.
+ * Illinois Form IL-1040, full-year resident income tax return, tax years 2025 and 2026 (2026: IDOR's draft IL-1040,
+ * Schedule M and IL-1040 instructions; the exemption is $2,925, the rate stays 4.95%).
  *
  * Source: 2025 IL-1040 and its instructions (exemption chart and income exceptions, UT Table), Schedule M
  * and Schedule IL-E/EITC with their instructions (dependent exemption, Illinois EITC at 20% of the federal
@@ -17,6 +18,9 @@ export const IL_SUBTRACTION_LINES_P3: string[] = ["Illinois Housing Development 
 
 export const IL_RATE = 0.0495
 export const IL_EXEMPTION = 2850
+/** Personal exemption by tax year: $2,850 for 2025, $2,925 for 2026. */
+export const IL_EXEMPTION_BY_YEAR: Record<number, number> = { 2025: 2850, 2026: 2925 }
+export const ilExemption = (): number => IL_EXEMPTION_BY_YEAR[R.TAX_YEAR] ?? IL_EXEMPTION
 export const IL_EXTRA_EXEMPTION = 1000
 export const IL_EXEMPTION_AGI_LIMIT = { joint: 500000, other: 250000 }
 export const IL_EITC_RATE = 0.2
@@ -43,6 +47,7 @@ export interface IlResult {
 }
 
 export function computeIllinois(ret: TaxReturnInput, res: TaxReturnResult): IlResult {
+  const E = ilExemption()
   const d = ret.il
   const f = res.f1040
   const fs = ret.filingStatus
@@ -71,10 +76,10 @@ export function computeIllinois(ret: TaxReturnInput, res: TaxReturnResult): IlRe
   const youDep = ret.canBeClaimedAsDependent
   const spouseDep = false // the return records one "can be claimed" answer; for a joint return it is treated as one spouse
   let base: number
-  if (!joint) base = !youDep ? IL_EXEMPTION : L['9'] <= IL_EXEMPTION ? IL_EXEMPTION : 0
-  else if (!youDep && !spouseDep) base = 2 * IL_EXEMPTION
-  else if (youDep && spouseDep) base = L['9'] <= 2 * IL_EXEMPTION ? 2 * IL_EXEMPTION : 0
-  else base = L['9'] <= IL_EXEMPTION ? 2 * IL_EXEMPTION : IL_EXEMPTION
+  if (!joint) base = !youDep ? E : L['9'] <= E ? E : 0
+  else if (!youDep && !spouseDep) base = 2 * E
+  else if (youDep && spouseDep) base = L['9'] <= 2 * E ? 2 * E : 0
+  else base = L['9'] <= E ? 2 * E : E
   const older = (p: TaxReturnInput['taxpayer']): boolean => p.age65OrOlder || p.age >= 65
   const over65Count = (older(ret.taxpayer) ? 1 : 0) + (joint && older(ret.spouse) ? 1 : 0)
   const blindCount = (ret.taxpayer.blind ? 1 : 0) + (joint && ret.spouse.blind ? 1 : 0)
@@ -83,7 +88,7 @@ export function computeIllinois(ret: TaxReturnInput, res: TaxReturnResult): IlRe
   L['10a'] = limited ? 0 : base
   L['10b'] = limited ? 0 : over65Count * IL_EXTRA_EXEMPTION
   L['10c'] = limited ? 0 : blindCount * IL_EXTRA_EXEMPTION
-  L['10d'] = limited ? 0 : dependentCount * IL_EXEMPTION
+  L['10d'] = limited ? 0 : dependentCount * E
   L['10'] = L['10a'] + L['10b'] + L['10c'] + L['10d']
 
   // ── Tax ──

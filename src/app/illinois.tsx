@@ -6,6 +6,7 @@ import type { IlInput, Owner, Person } from '../engine/model.ts'
 import { IL_SUBTRACTION_LINES_P2, IL_SUBTRACTION_LINES_P3, computeIllinois, ilUseTaxTable } from '../engine/il2025.ts'
 import { IL_GIFT, buildIlPacket } from '../pdf/il2025.ts'
 import type { PreparerInfo } from '../pdf/irs2025.ts'
+import { currentTaxYear } from '../engine/rules.ts'
 import { Check, MoneyField, Section, TextField, usd } from './fields'
 import { ExplainItems } from './creditrows'
 import type { StepProps } from './steps'
@@ -17,7 +18,7 @@ const LINES: [line: string, label: string][] = [
   ['18', 'Nonrefundable credits'], ['19', 'Tax after credits'], ['21', 'Use tax'], ['24', 'Total tax'],
   ['25', 'Illinois tax withheld'], ['26', 'Estimated payments'], ['27', 'Pass-through withholding'],
   ['29', 'Illinois EITC'], ['30', 'Illinois Child Tax Credit'], ['31', 'Total payments and credits'],
-  ['35', 'Donations'], ['40', 'Credited to 2026'], ['41', 'Amount you owe'], ['38', 'Refund']
+  ['35', 'Donations'], ['40', 'Credited to next year'], ['41', 'Amount you owe'], ['38', 'Refund']
 ]
 const ALWAYS = new Set(['1', '9', '11', '12', '24', '31'])
 const KEY = new Set(['9', '11', '24', '41', '38'])
@@ -73,7 +74,7 @@ export function IllinoisStep({ ret, set, result, preparer }: StepProps & { prepa
       <Section title="Illinois tax withheld and paid" intro="Illinois tax withheld shows in W-2 box 17 (state IL).">
         <div className="grid">
           <MoneyField label="Illinois income tax withheld" value={d.withholding} onChange={(n) => put({ withholding: n })} />
-          <MoneyField label="Estimated payments" hint="IL-1040-ES and IL-505-I, with any 2024 overpayment applied" value={d.estimatedPayments} onChange={(n) => put({ estimatedPayments: n })} />
+          <MoneyField label="Estimated payments" hint={`IL-1040-ES and IL-505-I, with any ${currentTaxYear() - 1} overpayment applied`} value={d.estimatedPayments} onChange={(n) => put({ estimatedPayments: n })} />
           <MoneyField label="Pass-through withholding" hint="Schedule K-1-P or K-1-T" value={d.passThroughWithholding} onChange={(n) => put({ passThroughWithholding: n })} />
         </div>
       </Section>
@@ -110,7 +111,7 @@ export function IllinoisStep({ ret, set, result, preparer }: StepProps & { prepa
         <div className="grid">
           {!d.useTaxTable && <MoneyField label="Use tax owed" value={d.useTax} onChange={(n) => put({ useTax: n })} />}
           <MoneyField label="Voluntary donations (Schedule G)" value={d.donations} onChange={(n) => put({ donations: n })} />
-          {L['37'] > 0 && <MoneyField label="Credit forward to 2026" value={d.creditForward} onChange={(n) => put({ creditForward: n })} />}
+          {L['37'] > 0 && <MoneyField label={`Credit forward to ${currentTaxYear() + 1}`} value={d.creditForward} onChange={(n) => put({ creditForward: n })} />}
         </div>
       </Section>
 
@@ -135,7 +136,7 @@ export function IllinoisStep({ ret, set, result, preparer }: StepProps & { prepa
         )}
         <div className="actions"><button type="button" className="button" onClick={makePdf} disabled={pdf.busy}>{pdf.busy ? 'Preparing PDF…' : 'Download Illinois forms (PDF)'}</button></div>
         {pdf.note && <p className="note" role="status">{pdf.note}</p>}
-        <p className="why">Sign page 2 and staple W-2s and 1099s with Illinois withholding to page 1. Returns are due April 15, 2026. Illinois offers free e-filing through MyTax Illinois.</p>
+        <p className="why">Sign page 2 and staple W-2s and 1099s with Illinois withholding to page 1. Returns are due April 15, {currentTaxYear() + 1}. Illinois offers free e-filing through MyTax Illinois.</p>
       </Section>
     </div>
   )

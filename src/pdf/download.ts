@@ -140,7 +140,9 @@ export function downloadNewYorkForms(ret: TaxReturnInput, res: TaxReturnResult, 
 }
 
 export function downloadIllinoisForms(ret: TaxReturnInput, res: TaxReturnResult, il: IlResult, preparer?: PreparerInfo | null): Promise<{ pages: number; problems: number }> {
-  return save(buildIlPacket(ret, res, il, preparer).forms, '2025 Illinois Form IL-1040 — USTaxes NextGen', `2025-Illinois-IL-1040-${slug(ret)}.pdf`)
+  const y = TAX_YEAR
+  const draft = stateDraft('IL', y) ? ' (draft forms — do not file)' : ''
+  return save(buildIlPacket(ret, res, il, preparer).forms, `${y} Illinois Form IL-1040${draft} — USTaxes NextGen`, `${y}-Illinois-IL-1040${draft ? '-draft' : ''}-${slug(ret)}.pdf`)
 }
 
 export function downloadPennsylvaniaForms(ret: TaxReturnInput, res: TaxReturnResult, pa: PaResult, preparer?: PreparerInfo | null): Promise<{ pages: number; problems: number }> {
@@ -188,7 +190,9 @@ export function downloadMinnesotaForms(ret: TaxReturnInput, res: TaxReturnResult
 }
 
 export function downloadWisconsinForms(ret: TaxReturnInput, res: TaxReturnResult, wi: WiResult, preparer?: PreparerInfo | null): Promise<{ pages: number; problems: number }> {
-  return save(buildWiPacket(ret, res, wi, preparer).forms, '2025 Wisconsin Form 1 — USTaxes NextGen', `2025-Wisconsin-Form-1-${slug(ret)}.pdf`)
+  const y = TAX_YEAR
+  const draft = stateDraft('WI', y) ? ' (draft forms — do not file)' : ''
+  return save(buildWiPacket(ret, res, wi, preparer).forms, `${y} Wisconsin Form 1${draft} — USTaxes NextGen`, `${y}-Wisconsin-Form-1${draft ? '-draft' : ''}-${slug(ret)}.pdf`)
 }
 
 export function downloadIndianaForms(ret: TaxReturnInput, res: TaxReturnResult, it: InResult, preparer?: PreparerInfo | null): Promise<{ pages: number; problems: number }> {

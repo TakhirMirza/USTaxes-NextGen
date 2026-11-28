@@ -1,6 +1,9 @@
 /**
  * Maps a computed Illinois return onto the Illinois Department of Revenue fillable PDFs (2025): Form IL-1040
  * (public/forms/2025/il1040.pdf), Schedule M (ilschm.pdf) and Schedule IL-E/EITC (ilschie.pdf).
+ * 2026: public/forms/2026 holds IDOR's draft IL-1040 and Schedule M carrying the 2025 fields (Schedule M lines 10–12,
+ * the page 2 total and page 3 were moved to the 2026 lines; the field names keep their 2025 wording) and Schedule IL-E/EITC
+ * (the Expanded EITC worksheet on pages 3–4 was moved up to the redrawn 2026 lines).
  * Amounts are whole dollars.
  */
 import type { Person, TaxReturnInput } from '../engine/model.ts'

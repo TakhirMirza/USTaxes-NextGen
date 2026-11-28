@@ -1,5 +1,5 @@
 /**
- * Wisconsin Form 1, full-year resident income tax return, tax year 2025.
+ * Wisconsin Form 1, full-year resident income tax return, tax years 2025 and 2026.
  *
  * Source: 2025 Form 1 (I-010) and its instructions: the Standard Deduction Table (pages 35–37, see
  * wiStandard2025.ts), exemptions of $700 per person and dependent plus $250 at 65 or older (line 10), the tax
@@ -9,21 +9,31 @@
  * credit (Schedule 2: 3% of the smaller earned income up to $16,000), and the earned income credit (4%, 11% or 34%
  * of the federal credit). Schedule SB items included: taxable Social Security, the 30% long-term capital gain
  * exclusion, and the subtractions entered. Schedule AD: the capital loss limit of $500. Amounts are whole dollars.
+ *
+ * 2026 (2026 Form 1 and instructions): the 2026 Standard Deduction Table (wiStandard2026.ts) and brackets — 3.5% to
+ * $15,110 ($20,150 joint, $10,080 separate), 4.4% to $51,950 ($69,260 / $34,630), 5.3% to $332,720 ($443,630 /
+ * $221,820), then 7.65% (Tax Computation Worksheet subtraction amounts $603.54 / $804.69 / $402.39 and $8,422.46 /
+ * $11,230.00 / $5,615.16; every row of the 2026 tax table is checked in a test). New line 15: the stillborn child
+ * credit. Form 1 lines 15–46 of 2025 are 16–47 in 2026; the keys here stay the 2025 numbers except '15s'.
  */
 import type { Owner, TaxReturnInput } from './model.ts'
 import type { TaxReturnResult } from './compute.ts'
 import { WI_STANDARD_TABLE } from './wiStandard2025.ts'
+import { WI_STANDARD_TABLE_2026 } from './wiStandard2026.ts'
+import { currentTaxYear } from './rules.ts'
 
 export type WiStatus = 'single' | 'mfj' | 'mfs' | 'hoh'
 const r = (n: number): number => Math.round(n)
 const pos = (n: number): number => Math.max(0, n)
 
 const BRACKETS: Record<WiStatus, number[]> = { single: [14680, 50480, 323290], hoh: [14680, 50480, 323290], mfj: [19580, 67300, 431060], mfs: [9790, 33650, 215530] }
+const BRACKETS_2026: Record<WiStatus, number[]> = { single: [15110, 51950, 332720], hoh: [15110, 51950, 332720], mfj: [20150, 69260, 443630], mfs: [10080, 34630, 221820] }
+const wiYear = (): number => (currentTaxYear() >= 2026 ? 2026 : 2025)
 const RATES = [0.035, 0.044, 0.053, 0.0765]
 export const WI_DONATION_LINES = ['1a', '1b', '1c', '1d', '1e', '1f', '1g', '1h'] as const
 
-function bracketTax(income: number, status: WiStatus): number {
-  const tops = BRACKETS[status]
+function bracketTax(income: number, status: WiStatus, year: number = wiYear()): number {
+  const tops = (year >= 2026 ? BRACKETS_2026 : BRACKETS)[status]
   let tax = 0
   let low = 0
   for (let i = 0; i < RATES.length; i++) {
@@ -35,20 +45,20 @@ function bracketTax(income: number, status: WiStatus): number {
 }
 
 /** Line 12: the tax table below $100,000 ($100 rows at their midpoint; $0–20, $20–40, $40–100 rows), then the worksheet. */
-export function wiTax(taxable: number, status: WiStatus): number {
+export function wiTax(taxable: number, status: WiStatus, year: number = wiYear()): number {
   const t = pos(r(taxable))
-  if (t >= 100000) return r(bracketTax(t, status))
+  if (t >= 100000) return r(bracketTax(t, status, year))
   if (t < 20) return 0
-  if (t < 40) return r(bracketTax(30, status))
-  if (t < 100) return r(bracketTax(70, status))
-  return r(bracketTax(Math.floor(t / 100) * 100 + 50, status))
+  if (t < 40) return r(bracketTax(30, status, year))
+  if (t < 100) return r(bracketTax(70, status, year))
+  return r(bracketTax(Math.floor(t / 100) * 100 + 50, status, year))
 }
 
 /** Line 8: the Standard Deduction Table for Wisconsin income (line 7). */
 export function wiStandardDeduction(income: number, status: WiStatus): number {
   const col = { single: 2, mfj: 3, mfs: 4, hoh: 5 }[status]
   const x = Math.max(0, income)
-  const row = WI_STANDARD_TABLE.find((t) => x >= t[0] && x < t[1])
+  const row = (wiYear() >= 2026 ? WI_STANDARD_TABLE_2026 : WI_STANDARD_TABLE).find((t) => x >= t[0] && x < t[1])
   return row ? row[col] : 0
 }
 
