@@ -182,8 +182,8 @@ export function formNe2441n(ret: TaxReturnInput, res: TaxReturnResult, ne: NeRes
     v[`C Qualified Expenses You Incurred and Paid in 2025 for the Person Listed in Column ARow${n}`] = String(i === 0 ? total - per * (persons.length - 1) : per)
   })
   v['3'] = String(f.line3); v['4'] = String(f.line4); v['5'] = String(f.line5); v['6'] = String(f.expensesUsed); v['7'] = String(agi)
-  v[y26() ? '8' : 'Qualified expense 8'] = neFederalCareDecimal(agi).toFixed(2).replace(/^0\./, '')
-  v[y26() ? '9' : 'Qualified expense 9'] = neCarePercent(agi) >= 1 ? '1.00' : neCarePercent(agi).toFixed(2).replace(/^0\./, '')
+  v['Qualified expense 8'] = neFederalCareDecimal(agi).toFixed(2).replace(/^0\./, '')
+  v['Qualified expense 9'] = neCarePercent(agi) >= 1 ? '1.00' : neCarePercent(agi).toFixed(2).replace(/^0\./, '')
   v['10'] = String(care['10']); v['11'] = String(care['11'])
   const p = f.partIII
   if (p) {
@@ -191,7 +191,7 @@ export function formNe2441n(ret: TaxReturnInput, res: TaxReturnResult, ne: NeRes
     ssnParts(v, ret.taxpayer.ssn, ['Social 5', 'Security 5', 'Number 5'])
     const P3: [string, number][] = [
       ['14', p.line12], ['15', 0], ['16', 0], ['17', p.line12], ['18', p.line16], ['19', p.line17], ['20', p.line18], ['21', p.line19], ['22', p.line20],
-      ['23', p.line21], ['24', 0], ['25', p.line12], [y26() ? '26' : 'Deductible benefits', 0], [y26() ? '27' : 'Excluded benefits', p.line25], ['28', p.line26], ['29', p.line27],
+      ['23', p.line21], ['24', 0], ['25', p.line12], ['Deductible benefits', 0], ['Excluded benefits', p.line25], ['28', p.line26], ['29', p.line27],
       ['30', p.line28], ['31', p.line29], ['32', p.line30], ['33', p.line31]
     ]
     for (const [k, n] of P3) v[k] = String(Math.round(n))
@@ -202,9 +202,10 @@ export function formNe2441n(ret: TaxReturnInput, res: TaxReturnResult, ne: NeRes
 export function buildNePacket(ret: TaxReturnInput, res: TaxReturnResult, ne: NeResult, preparer?: PreparerInfo | null): FormPacket {
   const forms = [formNe1040n(ret, res, ne, preparer)]
   if (ne.lines['12'] + ne.lines['13'] > 0) forms.push(formNeScheduleI(ret, ne))
-  const care = formNe2441n(ret, res, ne)
+  const care = y26() ? null : formNe2441n(ret, res, ne)
   for (const x of [formNeScheduleII(ret, ne), care]) if (x) forms.push(x)
   forms.push(...dependentsStatement(ret, 3, 'Form 1040N, Dependents (continued)', 'st-ne-deps'))
   const notIncluded = ne.attach.filter((x) => x !== 'Nebraska Schedule I')
+  if (y26() && ne.care) notIncluded.push('Form 2441N (its 2026 form is not in this app yet; the refundable credit is on line 42)')
   return { forms, notIncluded }
 }

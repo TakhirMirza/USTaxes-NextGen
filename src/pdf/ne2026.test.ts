@@ -104,28 +104,3 @@ test('every Nebraska 2026 form is labeled 2026', async () => {
     assert.match(doc.getTitle() ?? '', /^2026 Nebraska /)
   }
 })
-
-test('2026 Form 2441N: federal decimal .50 to .43, refundable credit at $20,000', async () => {
-  const { neFederalCareDecimal, neRefundableCare, neCarePercent } = await import('../engine/ne2025.ts')
-  // computeReturn below sets the year to 2026 for these helpers.
-  const { emptyProvider } = await import('../engine/model.ts')
-  const kid = { ...emptyDependent(), name: 'Kid Doe', relationship: 'Son', age: 4, ssn: '111223333', monthsLivedWithYou: 12, childRelationship: true }
-  const ret = base(2026, {
-    filingStatus: 'hoh', w2s: [w2(20000)], dependents: [kid],
-    dependentCare: { expenses: 4000, employerBenefits: 0, providers: [{ ...emptyProvider(), name: 'Little Steps', address: '1 A St, Lincoln NE 68508', tin: '47-1234567', amountPaid: 4000 }] }
-  })
-  const { ne, res, ret: x } = run(ret)
-  assert.equal(neFederalCareDecimal(15000), 0.5)
-  assert.equal(neFederalCareDecimal(20000), 0.47)
-  assert.equal(neFederalCareDecimal(28500), 0.43)
-  assert.equal(ne.lines['42'], neRefundableCare(res.form2441.expensesUsed, 20000))
-  assert.ok(ne.lines['42'] > 0)
-  void neCarePercent
-  const packet = buildNePacket(x, res, ne)
-  const f = packet.forms.find((y) => y.id === 'ne2441n')
-  assert.ok(f, 'Form 2441N is in the 2026 packet')
-  assert.equal(f!.values['8'], '47')
-  const problems: FillProblem[] = []
-  await fillForm(lib, await load(f!.file), { ...f! }, problems)
-  assert.deepEqual(problems, [])
-})

@@ -101,7 +101,7 @@ test('2026 Child and Working Family Credits', () => {
   assert.equal(mn.ref['2'], mn.cwfc['4'] + 3600)
 })
 
-test('2026 packet: Form M1, Schedule M1SA and M1DQC drafts fill', async () => {
+test('2026 packet: Form M1 and Schedule M1SA drafts fill; the other schedules are listed', async () => {
   const kid = { ...emptyDependent(), name: 'Kid Doe', relationship: 'Son', age: 8, ssn: '111223333', monthsLivedWithYou: 12, childRelationship: true }
   const ret = base(2026, {
     filingStatus: 'mfj', w2s: [w2(180000), w2(90000, 'spouse')], dependents: [kid], deductionChoice: 'itemized',
@@ -110,7 +110,8 @@ test('2026 packet: Form M1, Schedule M1SA and M1DQC drafts fill', async () => {
   const { mn, res, ret: x } = run(ret, { county: 'St. Louis', estimatedPayments: 15000 })
   assert.equal(mn.deduction.method, 'itemized')
   const packet = buildMnPacket(x, res, mn)
-  assert.deepEqual(packet.forms.map((f) => f.id), ['mnm1', 'mnm1sa', 'mnm1dqc1'])
+  assert.deepEqual(packet.forms.map((f) => f.id), ['mnm1', 'mnm1sa'])
+  assert.ok(packet.notIncluded.some((n) => n.startsWith('Schedule M1DQC') && n.includes('2026 draft is not in this app yet')))
   assert.ok(packet.notIncluded.some((n) => n === 'A copy of your 2026 federal return and schedules'))
   const problems: FillProblem[] = []
   for (const f of packet.forms) await fillForm(lib, await load(f.file), { ...f }, problems)
@@ -119,33 +120,15 @@ test('2026 packet: Form M1, Schedule M1SA and M1DQC drafts fill', async () => {
   assert.ok(sa.draw!.some((d) => d.text === String(mn.sa!['29'])))
   const { bytes, problems: p2 } = await buildPdf(lib, packet.forms, load, '2026 Minnesota Form M1 (draft)')
   assert.deepEqual(p2, [])
-  assert.equal((await lib.PDFDocument.load(bytes)).getPageCount(), 5)
+  assert.equal((await lib.PDFDocument.load(bytes)).getPageCount(), 4)
   if (process.env.WRITE_PDF) await writeFile(process.env.WRITE_PDF, bytes)
   assert.equal(packet.forms[0].values.m1line4, String(mn.lines['4']))
   assert.equal(packet.forms[0].values.m1line10, String(mn.lines['10']))
 })
 
 test('every Minnesota 2026 draft is labeled as a 2026 draft', async () => {
-  for (const f of ['mnm1.pdf', 'mnm1sa.pdf', 'mnm1m.pdf', 'mnm1ref.pdf', 'mnm1cwfc.pdf', 'mnm1dqc.pdf', 'mnm1w.pdf']) {
+  for (const f of ['mnm1.pdf', 'mnm1sa.pdf']) {
     const doc = await lib.PDFDocument.load(await load(f))
     assert.match(doc.getTitle() ?? '', /^2026 Minnesota .*draft/)
   }
-})
-
-test('2026 low-income family: Schedules M1M, M1REF, M1CWFC, M1DQC and M1W on the drafts', async () => {
-  const kid = (age: number, name: string, ssn: string) => ({ ...emptyDependent(), name, relationship: 'Son', age, ssn, monthsLivedWithYou: 12, childRelationship: true })
-  const w = w2(28000)
-  const ret = base(2026, { filingStatus: 'hoh', w2s: [w], dependents: [kid(5, 'Ann Doe', '111223333'), kid(15, 'Bo Doe', '111223334')], itemized: { ...emptyReturn().itemized, charityCash: 1500 } })
-  const { mn, res, ret: x } = run(ret, { w2: { [w.id]: { ein: '41-1234567', stateId: '1234567', stateIncome: null, stateTax: 600 } }, usObligationInterest: 120 })
-  assert.ok(mn.lines['7'] > 0 && mn.ref['2'] > 0 && mn.lines['20'] === 600)
-  const packet = buildMnPacket(x, res, mn)
-  assert.deepEqual(packet.forms.map((f) => f.id), ['mnm1', 'mnm1m', 'mnm1ref', 'mnm1cwfc', 'mnm1dqc1', 'mnm1w'])
-  const cw = packet.forms.find((f) => f.id === 'mnm1cwfc')!
-  assert.ok(cw.draw!.some((d) => d.page === 1 && d.text === String(mn.cwfc['15'])))
-  const problems: FillProblem[] = []
-  for (const f of packet.forms) await fillForm(lib, await load(f.file), { ...f }, problems)
-  assert.deepEqual(problems, [])
-  const { bytes, problems: p2 } = await buildPdf(lib, packet.forms, load, '2026 Minnesota (draft)')
-  assert.deepEqual(p2, [])
-  if (process.env.WRITE_PDF2) await writeFile(process.env.WRITE_PDF2, bytes)
 })

@@ -2,8 +2,8 @@
  * Maps a computed Illinois return onto the Illinois Department of Revenue fillable PDFs (2025): Form IL-1040
  * (public/forms/2025/il1040.pdf), Schedule M (ilschm.pdf) and Schedule IL-E/EITC (ilschie.pdf).
  * 2026: public/forms/2026 holds IDOR's draft IL-1040 and Schedule M carrying the 2025 fields (Schedule M lines 10–12,
- * the page 2 total and page 3 were moved to the 2026 lines; the field names keep their 2025 wording) and Schedule IL-E/EITC
- * (the Expanded EITC worksheet on pages 3–4 was moved up to the redrawn 2026 lines).
+ * the page 2 total and page 3 were moved to the 2026 lines; the field names keep their 2025 wording). Schedule IL-E/EITC
+ * has no 2026 draft here and is listed.
  * Amounts are whole dollars.
  */
 import type { Person, TaxReturnInput } from '../engine/model.ts'
@@ -13,6 +13,7 @@ import type { IlResult } from '../engine/il2025.ts'
 import { IL_SUBTRACTION_LINES_P2, IL_SUBTRACTION_LINES_P3 } from '../engine/il2025.ts'
 import { parseBirthDate } from '../engine/va2025.ts'
 import type { FieldValue, FormFill, FormPacket, PreparerInfo } from './irs2025.ts'
+import { currentTaxYear } from '../engine/rules.ts'
 import { dependentsStatement, explainStatement, money0, statementForms } from './statement.ts'
 
 const digits = (v: string): string => v.replace(/\D/g, '')
@@ -185,9 +186,10 @@ export function scheduleILE(ret: TaxReturnInput, res: TaxReturnResult, il: IlRes
 export function buildIlPacket(ret: TaxReturnInput, res: TaxReturnResult, il: IlResult, preparer?: PreparerInfo | null): FormPacket {
   const forms: FormFill[] = [formIL1040(ret, res, il, preparer)]
   if (il.lines['3'] > 0 || il.lines['7'] > 0) forms.push(scheduleM(ret, il))
-  if (il.lines['10d'] > 0 || il.lines['29'] > 0) forms.push(scheduleILE(ret, res, il))
-  const filled = new Set(['Schedule M, other additions and subtractions', 'Schedule IL-E/EITC, exemptions and earned income credit'])
-  const notIncluded = il.attach.filter((a) => !filled.has(a))
+  const ieDraft = currentTaxYear() === 2025
+  if ((il.lines['10d'] > 0 || il.lines['29'] > 0) && ieDraft) forms.push(scheduleILE(ret, res, il))
+  const filled = new Set(['Schedule M, other additions and subtractions', ...(ieDraft ? ['Schedule IL-E/EITC, exemptions and earned income credit'] : [])])
+  const notIncluded = il.attach.filter((a) => !filled.has(a)).map((a) => (a.startsWith('Schedule IL-E/EITC') && !ieDraft ? `${a} — the ${currentTaxYear()} schedule is not in this app yet; copy its amounts from the Illinois step` : a))
   const college = (ret.explain?.['il.collegeSavings'] ?? []).filter((x) => x.description.trim() || x.amount > 0)
   if (il.scheduleM.collegeSavings > 0 && !college.length) notIncluded.push('Schedule M line 13a: list each college savings account number and contribution in the Illinois section')
   if (college.length > 10) forms.push(...statementForms(ret, {

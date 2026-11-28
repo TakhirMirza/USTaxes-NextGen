@@ -6,7 +6,6 @@ import type { Owner, Person, WiInput } from '../engine/model.ts'
 import { WI_DONATION_LINES, computeWisconsin } from '../engine/wi2025.ts'
 import { buildWiPacket } from '../pdf/wi2025.ts'
 import type { PreparerInfo } from '../pdf/irs2025.ts'
-import { currentTaxYear } from '../engine/rules.ts'
 import { Check, MoneyField, Section, TextField, usd } from './fields'
 import { StatementRows } from './statements'
 import type { StepProps } from './steps'
@@ -18,7 +17,7 @@ const LINES: [line: string, label: string][] = [
   ['16b', 'Homeowner’s school property tax credit'], ['18', 'Married couple credit'], ['19', 'Schedule CR credits'], ['20', 'Tax paid to another state'],
   ['22', 'Net tax'], ['23', 'Use tax'], ['24', 'Donations'], ['27', 'Total'], ['28', 'Wisconsin tax withheld'], ['29', 'Estimated payments'],
   ['30', 'Earned income credit'], ['33', 'Homestead credit'], ['35', 'Schedule CR refundable credits'], ['37', 'Total payments and credits'],
-  ['42', 'Applied to next year’s estimated tax'], ['41', 'Refund'], ['45', 'Amount you owe']
+  ['42', 'Applied to 2026'], ['41', 'Refund'], ['45', 'Amount you owe']
 ]
 const ALWAYS = new Set(['1', '7', '8', '11', '12', '22', '27', '37'])
 const KEY = new Set(['11', '22', '41', '45'])
@@ -68,7 +67,7 @@ export function WisconsinStep({ ret, set, result, preparer }: StepProps & { prep
 
       <Section title="Wisconsin return" intro="Wisconsin taxes income at 3.5% to 7.65%. The standard deduction shrinks as income rises, and each person and dependent is a $700 exemption ($250 more at 65 or older).">
         <div className="field">
-          <label htmlFor="wi-district"><span>Where you lived on December 31, {currentTaxYear()}</span></label>
+          <label htmlFor="wi-district"><span>Where you lived on December 31, 2025</span></label>
           <select id="wi-district" className="select" value={d.districtType} onChange={(e) => put({ districtType: e.target.value as WiInput['districtType'] })}>
             <option value="">Choose</option><option value="city">City</option><option value="village">Village</option><option value="town">Town</option>
           </select>
@@ -90,7 +89,7 @@ export function WisconsinStep({ ret, set, result, preparer }: StepProps & { prep
           : <p className="why">No W-2s entered.</p>}
         <div className="grid">
           <MoneyField label="Wisconsin tax withheld on 1099s" value={d.withholding1099} onChange={(n) => put({ withholding1099: n })} />
-          <MoneyField label={`${currentTaxYear()} estimated payments`} hint={`Including your ${currentTaxYear() - 1} refund applied to ${currentTaxYear()}`} value={d.estimatedPayments} onChange={(n) => put({ estimatedPayments: n })} />
+          <MoneyField label="2025 estimated payments" hint="Including your 2024 refund applied to 2025" value={d.estimatedPayments} onChange={(n) => put({ estimatedPayments: n })} />
         </div>
       </Section>
 
@@ -117,9 +116,9 @@ export function WisconsinStep({ ret, set, result, preparer }: StepProps & { prep
 
       <Section title="Credits" intro="The school property tax credit is 12% of property taxes on your home, or of the tax part of your rent, up to $300.">
         <div className="grid">
-          <MoneyField label={`Rent paid in ${currentTaxYear()}, heat included`} value={d.rentHeatIncluded} onChange={(n) => put({ rentHeatIncluded: n })} />
-          <MoneyField label={`Rent paid in ${currentTaxYear()}, heat not included`} value={d.rentHeatNotIncluded} onChange={(n) => put({ rentHeatNotIncluded: n })} />
-          <MoneyField label={`Property taxes paid on your home in ${currentTaxYear()}`} value={d.propertyTaxes} onChange={(n) => put({ propertyTaxes: n })} />
+          <MoneyField label="Rent paid in 2025, heat included" value={d.rentHeatIncluded} onChange={(n) => put({ rentHeatIncluded: n })} />
+          <MoneyField label="Rent paid in 2025, heat not included" value={d.rentHeatNotIncluded} onChange={(n) => put({ rentHeatNotIncluded: n })} />
+          <MoneyField label="Property taxes paid on your home in 2025" value={d.propertyTaxes} onChange={(n) => put({ propertyTaxes: n })} />
           <MoneyField label="Additional child and dependent care credit" hint="Schedule WI-2441 line 14" value={d.additionalCareCredit} onChange={(n) => put({ additionalCareCredit: n })} />
           <MoneyField label="Schedule CR nonrefundable credits" value={d.nonrefundableCredits} onChange={(n) => put({ nonrefundableCredits: n })} />
           <MoneyField label="Net tax paid to another state (Schedule OS)" value={d.otherStateCredit} onChange={(n) => put({ otherStateCredit: n })} />
@@ -127,7 +126,7 @@ export function WisconsinStep({ ret, set, result, preparer }: StepProps & { prep
           <MoneyField label="Homestead credit (Schedule H or H-EZ)" value={d.homesteadCredit} onChange={(n) => put({ homesteadCredit: n })} />
           <MoneyField label="Schedule CR refundable credits" value={d.refundableCredits} onChange={(n) => put({ refundableCredits: n })} />
           <MoneyField label="Use tax on untaxed out-of-state purchases" value={d.useTax} onChange={(n) => put({ useTax: n })} />
-          {L['40'] > 0 && <MoneyField label={`Apply to ${currentTaxYear() + 1} estimated tax`} value={d.creditForward} onChange={(n) => put({ creditForward: n })} />}
+          {L['40'] > 0 && <MoneyField label="Apply to 2026 estimated tax" value={d.creditForward} onChange={(n) => put({ creditForward: n })} />}
         </div>
         <p className="why">
           {L['13'] > 0 ? `Itemized deduction credit: ${usd(L['13'])}. ` : ''}
@@ -165,7 +164,7 @@ export function WisconsinStep({ ret, set, result, preparer }: StepProps & { prep
         )}
         <div className="actions"><button type="button" className="button" onClick={makePdf} disabled={pdf.busy}>{pdf.busy ? 'Preparing PDF…' : 'Download Wisconsin forms (PDF)'}</button></div>
         {pdf.note && <p className="note" role="status">{pdf.note}</p>}
-        <p className="why">Sign page 3 and mail: with a payment to PO Box 268, Madison WI 53790-0001; refund or no payment to PO Box 59, Madison WI 53785-0001. Wisconsin e-file is free through WisTax. Due April 15, {currentTaxYear() + 1}.</p>
+        <p className="why">Sign page 3 and mail: with a payment to PO Box 268, Madison WI 53790-0001; refund or no payment to PO Box 59, Madison WI 53785-0001. Wisconsin e-file is free through WisTax. Due April 15, 2026.</p>
       </Section>
     </div>
   )

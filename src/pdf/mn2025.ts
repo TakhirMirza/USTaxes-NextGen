@@ -5,9 +5,7 @@
  *
  * 2026: public/forms/2026/mnm1.pdf is Revenue's final draft of Form M1 (10/1/26) carrying the 2025 fields (the boxes
  * did not move), and mnm1sa.pdf is the Schedule M1SA final draft (11/4/26, no fields: values are drawn at its lines).
- * The 2026 Schedules M1M, M1REF, M1W and M1DQC are Revenue's final drafts carrying the 2025 fields (M1M fields moved
- * to the renumbered lines: 2025 line n is 2026 line n + 2 from line 9, and lines 39–40 are 42–43; M1DQC rows 7–11 moved
- * down for the new row a7), and Schedule M1CWFC is drawn (its 2026 layout moved lines 12–15 to page 2).
+ * The other 2026 schedules are listed, not included, until their drafts are added.
  */
 import type { TaxReturnInput } from '../engine/model.ts'
 import type { TaxReturnResult } from '../engine/compute.ts'
@@ -105,26 +103,6 @@ export function formM1CWFC(ret: TaxReturnInput, mn: MnResult): FormFill {
   return { id: 'mnm1cwfc', file: 'mnm1cwfc.pdf', title: 'Minnesota Schedule M1CWFC', values, pages: [0, 1] }
 }
 
-/** 2026 Schedule M1CWFC (flat final draft 10/1/26, redrawn: lines 12–15 moved to page 2): [page, line, top of the line number]. */
-const M1CWFC_2026: [page: number, line: string, top: number][] = [
-  [0, '1', 447.1], [0, '2', 471.1], [0, '3', 495.1], [0, '4', 519.1], [0, '5', 543.1], [0, '6', 591.1], [0, '7', 614.6], [0, '8', 639.6],
-  [0, '9', 663.6], [0, '10', 687.6], [0, '11', 711.6], [1, '12', 99.4], [1, '13', 123.4], [1, '14', 147.4], [1, '15', 171.4]
-]
-/** 2026 Schedule M1CWFC: lines 1–15 drawn on the draft (advance payments are not supported, so Sections 2–3 stay blank). */
-export function formM1CWFC2026(ret: TaxReturnInput, mn: MnResult): FormFill {
-  const W = mn.cwfc
-  const draw: NonNullable<FormFill['draw']> = []
-  const at = (page: number, x: number, top: number, text: string, right = false): void => { if (text) draw.push({ page, x, y: 792 - top - 9, text, size: 10, right }) }
-  at(0, 38, 141, upper(ret.taxpayer.firstName))
-  at(0, 211, 141, upper(ret.taxpayer.lastName))
-  at(0, 456, 141, digits(ret.taxpayer.ssn))
-  for (const [page, k, top] of M1CWFC_2026) {
-    const text = k === '13' ? (W['12'] > 0 ? W['13'].toFixed(2).replace(/^0/, '') : '') : k === '7' ? (W['7'] > 0 ? String(W['7']) : '') : amt(W[k], ['1', '9', '15'].includes(k))
-    at(page, 560, top, text, true)
-  }
-  return { id: 'mnm1cwfc', file: 'mnm1cwfc.pdf', title: 'Minnesota Schedule M1CWFC', values: {}, pages: [0, 1], draw }
-}
-
 export function formM1W(ret: TaxReturnInput, mn: MnResult, copy = 0): FormFill {
   const joint = mn.status === 'mfj'
   const values: Record<string, FieldValue> = {
@@ -199,24 +177,26 @@ export function formM1SA2026(ret: TaxReturnInput, mn: MnResult): FormFill {
 export function buildMnPacket(ret: TaxReturnInput, res: TaxReturnResult, mn: MnResult, preparer?: PreparerInfo | null): FormPacket {
   const forms: FormFill[] = [formM1(ret, res, mn, preparer)]
   const year = currentTaxYear()
-  const y26 = year >= 2026
-  if (y26 && mn.deduction.method === 'itemized' && mn.sa && ret.mn.itemized === null) forms.push(formM1SA2026(ret, mn))
+  if (year >= 2026) {
+    // Only Form M1 and Schedule M1SA have 2026 drafts here; the rest of the attachments are listed.
+    if (mn.deduction.method === 'itemized' && mn.sa && ret.mn.itemized === null) forms.push(formM1SA2026(ret, mn))
+    const notIncluded = mn.attach.filter((a) => !(a.startsWith('Schedule M1SA') && forms.length > 1)).map((a) => (/^Schedule M1(M|REF|CWFC|DQC|W)\b/.test(a) ? `${a} — the ${year} draft is not in this app yet; copy the amounts from the Minnesota step` : a))
+    if (mn.deduction.method === 'itemized' && ret.mn.itemized !== null) notIncluded.push('Your Schedule M1SA (its line 29 is on Form M1 line 4)')
+    return { forms, notIncluded }
+  }
   if (mn.lines['2'] > 0 || mn.lines['7'] > 0) forms.push(formM1M(ret, mn))
   if (mn.lines['22'] > 0) forms.push(formM1REF(ret, mn))
-  if (mn.ref['2'] > 0) forms.push(y26 ? formM1CWFC2026(ret, mn) : formM1CWFC(ret, mn))
+  if (mn.ref['2'] > 0) forms.push(formM1CWFC(ret, mn))
   if (mn.dqc.length > 0) forms.push(...formsM1DQC(ret, mn))
   if (mn.lines['20'] > 0) {
     const n = Math.max(1, Math.ceil(mn.statements.filter((x) => x.tax > 0).length / 5), Math.ceil((ret.withholdingLists?.['mn.withholding1099'] ?? []).filter((x) => x.tax > 0).length / 5))
     for (let k = 0; k < n; k++) forms.push(formM1W(ret, mn, k))
   }
-  const shown = ['Schedule M1M', 'Schedule M1REF', 'Schedule M1CWFC', 'Schedule M1DQC', 'Schedule M1W', ...(forms.some((f) => f.id === 'mnm1sa') ? ['Schedule M1SA'] : [])]
+  const shown = ['Schedule M1M', 'Schedule M1REF', 'Schedule M1CWFC', 'Schedule M1DQC', 'Schedule M1W']
   const notIncluded = mn.attach.filter((a) => !shown.some((s) => a.startsWith(s)))
-  if (y26 && mn.deduction.method === 'itemized' && ret.mn.itemized !== null) notIncluded.push('Your Schedule M1SA (its line 29 is on Form M1 line 4)')
-  // 2026 Schedule M1M is renumbered: subtractions start at line 13, the totals are lines 12 and 43.
-  const ml = (n2025: number): number => (!y26 ? n2025 : n2025 <= 8 ? n2025 : n2025 <= 37 ? n2025 + 2 : n2025 + 3)
-  if (mn.m['38'] > 0) notIncluded.push(`Schedule M1M: put your other subtractions on their own lines (lines ${ml(16)}–${ml(39)}); only the line ${ml(40)} total includes them`)
+  if (mn.m['38'] > 0) notIncluded.push('Schedule M1M: put your other subtractions on their own lines (lines 16–39); only the line 40 total includes them')
   if (mn.m['3'] > 0 && !(ret.explain?.['mn.otherAdditions'] ?? []).length) notIncluded.push('Schedule M1M: other additions are on line 3; list them in the Minnesota section to put each on its own line')
-  if (mn.m['13'] > 0) notIncluded.push(`Schedule M1M line ${ml(13)}: the name and grade of each child`)
+  if (mn.m['13'] > 0) notIncluded.push('Schedule M1M line 13: the name and grade of each child')
   if (ret.mn.refundableCredits > 0) notIncluded.push('Schedule M1REF: put your other refundable credits on their own lines (only the line 14 total includes them)')
   if (mn.dqc.length > 0) notIncluded.push('Schedule M1DQC: write each dependent’s date of birth (row 4)')
   if (mn.lines['20'] > 0 && mn.statements.some((x) => x.tax > 0 && !x.stateId.trim())) notIncluded.push('Schedule M1W column B: the employer’s seven-digit Minnesota tax ID from W-2 box 15')

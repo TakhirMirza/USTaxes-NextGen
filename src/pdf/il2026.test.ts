@@ -43,7 +43,7 @@ test('2026 exemption is $2,925; the rate stays 4.95%', () => {
   assert.equal(run(base(2026, { w2s: [w2(260000)] })).il.lines['10'], 0) // over $250,000
 })
 
-test('2026 packet: IL-1040, Schedule M and Schedule IL-E/EITC fill on the drafts', async () => {
+test('2026 packet: IL-1040 and Schedule M fill on the drafts; Schedule IL-E/EITC is listed', async () => {
   const ret = base(2026, {
     filingStatus: 'mfj', w2s: [w2(80000), w2(30000, 'spouse')],
     dependents: [{ ...emptyDependent(), name: 'Kid Payer', relationship: 'Son', age: 6, ssn: '111223333', hasSsn: true, monthsLivedWithYou: 12, childRelationship: true }]
@@ -51,8 +51,8 @@ test('2026 packet: IL-1040, Schedule M and Schedule IL-E/EITC fill on the drafts
   const { il, res } = run(ret)
   assert.ok(il.lines['7'] > 0)
   const packet = buildIlPacket(ret, res, il)
-  assert.deepEqual(packet.forms.filter((f) => f.file.endsWith('.pdf')).map((f) => f.id), ['il1040', 'ilschm', 'ilschie'])
-  assert.equal(packet.forms[2].values['Mutiplied total number of dependents'], '2925')
+  assert.deepEqual(packet.forms.filter((f) => f.file.endsWith('.pdf')).map((f) => f.id), ['il1040', 'ilschm'])
+  assert.ok(packet.notIncluded.some((n) => n.startsWith('Schedule IL-E/EITC') && n.includes('2026 schedule is not in this app yet')))
   const problems: FillProblem[] = []
   for (const f of packet.forms.filter((x) => x.file.endsWith('.pdf'))) await fillForm(lib, await load(f.file), { ...f }, problems)
   assert.deepEqual(problems, [])
@@ -62,22 +62,9 @@ test('2026 packet: IL-1040, Schedule M and Schedule IL-E/EITC fill on the drafts
 })
 
 test('the Illinois 2026 drafts are labeled 2026 drafts and keep their fields', async () => {
-  for (const f of ['il1040.pdf', 'ilschm.pdf', 'ilschie.pdf']) {
+  for (const f of ['il1040.pdf', 'ilschm.pdf']) {
     const doc = await lib.PDFDocument.load(await load(f))
     assert.match(doc.getTitle() ?? '', /^2026 Illinois .*draft/)
     assert.ok(doc.getForm().getFields().length > 100, f)
   }
-})
-
-test('2026 Illinois Expanded EITC worksheet (age 19, no child) fills pages 3–4', async () => {
-  const ret = base(2026, { taxpayer: { ...person, age: 19 }, w2s: [w2(9000)] })
-  const { il, res } = run(ret)
-  assert.equal(il.eitc.expanded, true)
-  assert.equal(il.lines['29'], Math.round(il.eitc.federal * 0.2))
-  const packet = buildIlPacket(ret, res, il)
-  const ie = packet.forms.find((f) => f.id === 'ilschie')!
-  const problems: FillProblem[] = []
-  await fillForm(lib, await load(ie.file), { ...ie }, problems)
-  assert.deepEqual(problems, [])
-  if (process.env.WRITE_PDF2) { const { bytes } = await buildPdf(lib, [ie], load, 'IL-E'); await writeFile(process.env.WRITE_PDF2, bytes) }
 })

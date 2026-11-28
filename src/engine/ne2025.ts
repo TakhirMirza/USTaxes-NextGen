@@ -59,10 +59,8 @@ export function neTax(taxable: number, fs: TaxReturnInput['filingStatus'], year:
 
 /** Form 2441N line 8: federal decimal by federal AGI ($0–$29,000). */
 export function neFederalCareDecimal(agi: number): number {
-  // 2026 Form 2441N follows the 2026 federal credit: .50 at $15,000 or less, down to .43 at $27,000–$29,000.
-  const top = neYear() >= 2026 ? 50 : 35
-  if (agi <= 15000) return top / 100
-  return Math.max(top - 7, top - Math.ceil((agi - 15000) / 2000)) / 100
+  if (agi <= 15000) return 0.35
+  return Math.max(28, 35 - Math.ceil((agi - 15000) / 2000)) / 100
 }
 
 /** Form 2441N line 9: state decimal by federal AGI; 0 above $29,000. */
@@ -206,6 +204,7 @@ export function computeNebraska(ret: TaxReturnInput, res: TaxReturnResult): NeRe
   if (S['18'] > 0) attach.push('Your RRB forms (railroad retirement)')
   if (federalTaxUsed) issues.push('Your Nebraska tax is limited to your federal tax (line 35, federal tax box checked).')
   if (d.collegeSavings > S['20']) issues.push('The Nebraska 529 subtraction is limited to $10,000 ($5,000 married filing separately).')
+  if (L['42'] > 0 && neYear() >= 2026) issues.push('Form 2441N for 2026 is not in this app yet: copy the refundable child care credit (line 42) from the Nebraska step.')
   if (L['42'] > 0) issues.push('The refundable child care credit follows Form 2441N: qualifying expenses × federal decimal × state decimal (AGI $29,000 or less).')
   if (L['59'] > 500 && L['40'] === 0) issues.push('A balance due may mean an underpayment penalty (Form 2210N).')
 
